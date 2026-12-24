@@ -408,6 +408,9 @@
         let isEarlyMeltMode = false; 
         let dynamicFormMeta = { version: "", questions: [] };
         let submissionTargetDayNum = -1;
+        // 週五限定：回收來不及倒，之後自己拿去倒。後台總檢用「之後自己拿去倒」加日期來辨認，改字要兩邊一起改
+        const RECYCLE_LATER = "這次沒倒，之後自己拿去倒";
+        let recycleLaterDates = null; // { min, max, monday }，格式 yyyy-mm-dd
 
         // 請假查閱/申報相關變數
         let currentLeavePage = 1;
@@ -1124,6 +1127,9 @@
                 if (qCopy.stem.includes("今日是否休假") && !isFriday) {
                     qCopy.rule = qCopy.rule.replace(/\|?\s*\(\s*\)\s*返家（限週五）(?:\s*->\s*END)?/g, '');
                 }
+                if (isFriday && /今日是否有倒.*回收/.test(qCopy.stem) && qCopy.rule.includes("( )")) {
+                    qCopy.rule += " | ( ) " + RECYCLE_LATER;
+                }
                 currentPage.questions.push(qCopy);
             });
 
@@ -1173,6 +1179,7 @@
 
             currentFormPageIndex = 0;
             userAnswers = {};
+            if (isFriday) setRecycleLaterDates(timeAnchor === "mock" ? new Date(document.getElementById('mockDate').value + "T00:00:00") : new Date());
 
             let currentWeekOnDutyWorkerName = parsedSchedule[0] ? parsedSchedule[0].worker : "";
             if (currentWeekOnDutyWorkerName) {
@@ -1188,6 +1195,27 @@
             document.getElementById('formMetaInfo').innerText = `巡檢模版版本：${dynamicFormMeta.version} [狀態：${currentFormModeLabel}]`;
             document.getElementById('logFormModal').classList.remove('hidden');
             renderFormPage();
+        }
+
+        // 從值日的週五往後算：最早週六、最晚下週五，預設下週一
+        function setRecycleLaterDates(today) {
+            const friday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() === 6 ? 1 : 0));
+            const after = days => {
+                const d = new Date(friday.getFullYear(), friday.getMonth(), friday.getDate() + days);
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            };
+            recycleLaterDates = { min: after(1), max: after(7), monday: after(3) };
+        }
+
+        function formatRecycleLater(dateStr) {
+            const [y, m, d] = dateStr.split("-").map(Number);
+            return `${RECYCLE_LATER}（${m}/${d} 週${"日一二三四五六"[new Date(y, m - 1, d).getDay()]}）`;
+        }
+
+        // 選到「之後自己拿去倒」才顯示日期
+        function toggleRecycleLaterDate() {
+            const radio = document.querySelector(`input[type="radio"][value="${RECYCLE_LATER}"]`);
+            if (radio) document.getElementById('recycleLaterBox').classList.toggle('hidden', !radio.checked);
         }
 
         function renderFormPage() {
@@ -1224,6 +1252,10 @@
                         html += `<label class="radio-label"><input type="radio" name="${qKey}" value="${cleanOpt}" data-raw="${opt}"> ${cleanOpt.split("->")[0].trim()}</label>`;
                     });
                     html += `</div>`;
+                    if (q.rule.includes(RECYCLE_LATER)) {
+                        html += `<div id="recycleLaterBox" class="hidden" style="margin-top:12px;"><label class="form-label" for="recycleLaterDate">哪一天拿去倒？（預設下週一）</label>
+                            <input type="date" id="recycleLaterDate" class="form-input" min="${recycleLaterDates.min}" max="${recycleLaterDates.max}" value="${recycleLaterDates.chosen || recycleLaterDates.monday}"></div>`;
+                    }
                 } else if (q.rule.includes("{ }")) {
                     let options = q.rule.split("|");
                     html += `<div class="check-group">`;
@@ -1252,7 +1284,7 @@
                     let radioEls = document.querySelectorAll(`input[name="${qKey}"][type="radio"]`);
                     if (radioEls.length > 0) {
                         radioEls.forEach(radio => {
-                            if (radio.value.split("->")[0].trim() === savedVal) { radio.checked = true; }
+                            if (radio.value.split("->")[0].trim() === savedVal || (radio.value === RECYCLE_LATER && savedVal.startsWith(RECYCLE_LATER))) { radio.checked = true; }
                         });
                     }
                     
@@ -1271,6 +1303,9 @@
                     if (textEl && savedVal !== "無個別備註") { textEl.value = savedVal; }
                 }
             });
+
+            toggleRecycleLaterDate();
+            document.querySelectorAll('#formDynamicBody input[type="radio"]').forEach(r => r.addEventListener('change', toggleRecycleLaterDate));
 
             const prevBtn = document.getElementById('formPrevBtn');
             if (prevBtn) {
@@ -1364,6 +1399,14 @@
             const page = formPagesData[currentFormPageIndex];
             let triggerEndFlow = false;
 
+            const laterRadio = document.querySelector(`input[type="radio"][value="${RECYCLE_LATER}"]:checked`);
+            const laterDate = laterRadio ? document.getElementById('recycleLaterDate').value : "";
+            if (laterRadio && !(laterDate >= recycleLaterDates.min && laterDate <= recycleLaterDates.max)) {
+                Swal.fire("請填補倒日期", "請選一天拿去倒回收，最晚到下週五。", "warning");
+                return;
+            }
+            if (laterRadio) recycleLaterDates.chosen = laterDate;
+
             page.questions.forEach((q, idx) => {
                 if (q.rule === "***") return; 
                 
@@ -1381,7 +1424,7 @@
                     let val = radioEl.value;
                     let raw = radioEl.getAttribute("data-raw") || ""; 
                     let cleanVal = val.split("->")[0].trim();
-                    userAnswers[q.stem] = cleanVal;
+                    userAnswers[q.stem] = cleanVal === RECYCLE_LATER ? formatRecycleLater(laterDate) : cleanVal;
 
                     // 關鍵修正：若勾選「返家（限週五）」，不觸發提前提交流程，允許繼續填寫後續工作清單
                     if ((raw.includes("-> END") || val.includes("-> END")) && !cleanVal.includes("返家")) { 
