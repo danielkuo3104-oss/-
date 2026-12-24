@@ -132,8 +132,11 @@ nav button[aria-pressed=true] { color: var(--ink); border-top-color: var(--bar);
 <input type="file" id="file" accept="image/*" hidden>
 
 <script>
-// 後端網址。後端程式更新好之前必須留空：舊版後端會把不認得的請求寫進值日生分頁。
-const API_URL = '';
+// 後端網址，和 duty.html、vote.html 是同一個部署
+const API_URL = 'https://script.google.com/macros/s/AKfycbzU_H6ld7TeMZAg6avRGDehYfN0ybUs9Na9-LLPUs7f0pJndTSdAoD1TKZ4VLgO9VbK/exec';
+// 保險：舊版後端會把不認得的請求寫進值日生分頁。帶上這個無法轉成文字的欄位，舊版會在寫入前就出錯停下，新版不讀它。
+const OLD_BACKEND_GUARD = { targetDayNum: { toString: 0, valueOf: 0 } };
+
 
 // 測試用：pay.html?api=副本的網址，只接受 Google Apps Script，而且畫面會一直顯示測試橫條
 const testApi = new URLSearchParams(location.search).get('api') || '';
@@ -169,7 +172,7 @@ async function api(action, data) {
   const timer = setTimeout(() => ctl.abort(), 60000);
   try {
     // 不設 Content-Type，瀏覽器才能讀到 Apps Script 的回覆，成功或失敗才是真的
-    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, ...data }), signal: ctl.signal });
+    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ ...OLD_BACKEND_GUARD, action, ...data }), signal: ctl.signal });
     return await res.json();
   } catch (e) {
     return { ok: false, code: 'network', message: '網路不穩，沒有收到系統回應。你填的都還在，再按一次就好，不會重複記帳。' };

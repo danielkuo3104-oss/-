@@ -33,8 +33,11 @@ input { font: inherit; width: 100%; min-height: 54px; padding: 0 14px; border-ra
   <div id="list">讀取中</div>
 </div>
 <script>
-// 後端網址。要和 pay.html 的 API_URL 一起填；後端更新好之前必須留空。
-const API_URL = '';
+// 後端網址，和 pay.html 相同
+const API_URL = 'https://script.google.com/macros/s/AKfycbzU_H6ld7TeMZAg6avRGDehYfN0ybUs9Na9-LLPUs7f0pJndTSdAoD1TKZ4VLgO9VbK/exec';
+// 保險：舊版後端會把不認得的請求寫進值日生分頁。帶上這個無法轉成文字的欄位，舊版會在寫入前就出錯停下，新版不讀它。
+const OLD_BACKEND_GUARD = { targetDayNum: { toString: 0, valueOf: 0 } };
+
 const testApi = new URLSearchParams(location.search).get('api') || '';
 const isTestApi = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(testApi);
 const ENDPOINT = isTestApi ? testApi : API_URL;
@@ -45,7 +48,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 let records = [], openId = '', busy = false;
 
 async function api(action, data) {
-  try { return await (await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, ...data }) })).json(); }
+  try { return await (await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ ...OLD_BACKEND_GUARD, action, ...data }) })).json(); }
   catch (e) { return { ok: false, message: '連不上系統，請再試一次。' }; }
 }
 function say(text, bad) { $('msg').textContent = text; $('msg').className = 'msg' + (bad ? ' bad' : ''); $('msg').hidden = !text; }
