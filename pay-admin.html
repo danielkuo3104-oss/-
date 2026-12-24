@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>繳費回報管理 - 宿舍智慧管理系統</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #EEF0F3; color: #232930; font: 18px/1.5 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; }
+.wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-size: 28px; margin: 0; } .soft { color: #59626C; margin: 4px 0 20px; }
+button, a.btn { font: inherit; font-weight: 700; min-height: 54px; padding: 0 18px; border-radius: 12px; border: 2px solid #D5DAE0; background: #fff; color: #232930; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+button:disabled { opacity: .55; } :focus-visible { outline: 4px solid #F2B632; outline-offset: 2px; }
+.card { background: #fff; border-radius: 16px; padding: 18px; margin-bottom: 16px; }
+.card b { font-size: 21px; } .card .m { color: #59626C; font-size: 16px; font-variant-numeric: tabular-nums; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.why { display: grid; gap: 12px; margin-top: 14px; }
+.why p { margin: 0; font-weight: 700; }
+.why button { width: 100%; justify-content: flex-start; text-align: left; border-color: #A93226; color: #A93226; }
+input { font: inherit; width: 100%; min-height: 54px; padding: 0 14px; border-radius: 12px; border: 2px solid #8A929A; }
+.msg { border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; font-weight: 700; background: #E6F2EA; color: #24593A; } .msg.bad { background: #FBE9E7; color: #A93226; }
+.test { background: #F2B632; color: #2A2003; text-align: center; font-weight: 700; padding: 8px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="test" id="testBar" hidden>測試模式：不是正式資料，信只寄給管理員</div>
+<div class="wrap">
+  <h1>繳費回報管理</h1>
+  <p class="soft">回報送出就算完成。發現不對再退回，只有當事人會收到信。</p>
+  <div id="msg" class="msg" role="status" hidden></div>
+  <div id="list">讀取中</div>
+</div>
+<script>
+// 後端網址。要和 pay.html 的 API_URL 一起填；後端更新好之前必須留空。
+const API_URL = '';
+const testApi = new URLSearchParams(location.search).get('api') || '';
+const isTestApi = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(testApi);
+const ENDPOINT = isTestApi ? testApi : API_URL;
+const REASONS = ['截圖看不清楚', '傳錯照片了', '截圖金額不對', '還沒收到這筆錢'];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let records = [], openId = '', busy = false;
+
+async function api(action, data) {
+  try { return await (await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, ...data }) })).json(); }
+  catch (e) { return { ok: false, message: '連不上系統，請再試一次。' }; }
+}
+function say(text, bad) { $('msg').textContent = text; $('msg').className = 'msg' + (bad ? ' bad' : ''); $('msg').hidden = !text; }
+
+async function load() {
+  if (!ENDPOINT) { $('list').textContent = '這個頁面還沒接上系統。'; return; }
+  const r = await api('pay.state');
+  if (!r.ok || !Array.isArray(r.records)) { $('list').innerHTML = '<button type="button" id="again">連不上系統，再試一次</button>'; $('again').onclick = load; return; }
+  records = r.records.filter(x => x.status === 'active');
+  $('testBar').hidden = !(isTestApi || r.testMode);
+  render();
+}
+function render() {
+  $('list').innerHTML = records.length ? records.map(r => {
+    const t = new Date(r.time), link = /^https:\/\/drive\.google\.com\//.test(r.value) ? r.value : '';
+    return '<div class="card"><b>' + esc(r.name) + ' ' + esc(r.month + r.label) + (r.type === 'forward' ? '（代繳）' : '') + '</b>' +
+      '<div class="m">NT$ ' + Number(r.amount).toLocaleString('en-US') + '，' + esc(isNaN(t) ? '' : t.toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })) + '，' + (link ? '匯款' : '其他，免附截圖') + '</div>' +
+      (openId === r.id
+        ? '<div class="why"><p>為什麼退回？點了就會退回並寄信給' + esc(r.name) + '。</p>' + REASONS.map(w => '<button type="button" data-why="' + w + '"' + (busy ? ' disabled' : '') + '>' + w + '</button>').join('') +
+          '<input id="own" maxlength="200" placeholder="其他原因，自己寫" aria-label="其他原因"><button type="button" data-why=""' + (busy ? ' disabled' : '') + '>用上面寫的原因退回</button><button type="button" data-open="" style="border-color:#D5DAE0;color:#232930">先不退回</button></div>'
+        : '<div class="acts">' + (link ? '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">看截圖</a>' : '') + '<button type="button" data-open="' + esc(r.id) + '">退回</button></div>') + '</div>';
+  }).join('') : '<div class="card">目前沒有回報。</div>';
+}
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b || busy) return;
+  if ('open' in b.dataset) { openId = b.dataset.open; say(''); render(); return; }
+  if (!('why' in b.dataset)) return;
+  const reason = b.dataset.why || $('own').value.trim();
+  if (!reason) { $('own').focus(); say('請先寫原因。', true); return; }
+  busy = true; render();
+  const r = await api('pay.reject', { recordId: openId, reason });
+  busy = false;
+  if (!r.ok) { say(r.message, true); render(); return; }
+  openId = '';
+  say(r.mailed === false ? '已退回，但通知信沒有寄出，請直接告訴對方。' : '已退回，通知信只寄給當事人。');
+  load();
+});
+load();
+</script>
+</body>
+</html>
