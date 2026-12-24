@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2F3640">
+<title>我要回報繳費 - 宿舍智慧管理系統</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --ink: #232930; --soft: #59626C; --line: #D5DAE0; --bg: #EEF0F3; --paper: #FFFFFF; --bar: #2F3640;
+  --water: #27658C; --elec: #AD5310; --gas: #86445A; --rent: #3B6B48;
+  --bad: #A93226; --bad-bg: #FBE9E7; --ok: #2B6E44;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-size: 18px; line-height: 1.5;
+  font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+}
+button, input, a.btn { font: inherit; color: inherit; touch-action: manipulation; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 4px solid #F2B632; outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+svg { display: block; fill: currentColor; }
+.num { font-variant-numeric: tabular-nums; font-family: 'SF Pro Display', 'Helvetica Neue', Roboto, 'PingFang TC', 'Noto Sans TC', sans-serif; }
+[data-kind=water] { --c: var(--water); } [data-kind=elec] { --c: var(--elec); }
+[data-kind=gas] { --c: var(--gas); } [data-kind=rent] { --c: var(--rent); }
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+
+/* 頂端：你是誰 */
+.who { position: sticky; top: 0; z-index: 5; background: var(--bar); color: #fff; }
+.who .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding-top: 10px; padding-bottom: 10px; }
+.who small { display: block; font-size: 15px; color: #C9D0D8; }
+.who strong { font-size: 24px; line-height: 1.25; }
+.who button { flex: none; min-height: 52px; padding: 0 18px; border-radius: 12px; background: #fff; color: var(--ink); font-weight: 700; }
+.test { background: #F2B632; color: #2A2003; text-align: center; font-weight: 700; padding: 8px 16px; font-size: 16px; }
+
+main.wrap { padding-top: 24px; padding-bottom: 130px; }
+.sum { margin-bottom: 20px; }
+.sum h1 { font-size: 30px; line-height: 1.3; }
+.sum p { color: var(--soft); }
+h2.sec { font-size: 21px; margin: 36px 0 4px; }
+.hint { color: var(--soft); font-size: 16px; margin-bottom: 14px; }
+
+/* 一筆費用一張卡 */
+.bill { background: var(--paper); border-radius: 18px; overflow: hidden; margin-bottom: 24px; }
+.bill header { background: var(--c); color: #fff; display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+.bill header svg { width: 34px; height: 34px; flex: none; }
+.bill h3 { font-size: 25px; line-height: 1.25; }
+.bill .body { padding: 16px 18px 18px; }
+.money { font-size: 52px; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; }
+.money small { font-size: 22px; font-weight: 600; margin-right: 8px; letter-spacing: 0; }
+.due { margin: 6px 0 16px; color: var(--soft); }
+.due.late { color: var(--bad); font-weight: 700; }
+.go { width: 100%; min-height: 76px; border-radius: 14px; background: var(--c, var(--bar)); color: #fff; font-size: 26px; font-weight: 700; }
+.go:active { filter: brightness(.88); }
+
+.done { display: flex; align-items: center; gap: 14px; background: var(--paper); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+.done > svg { width: 30px; height: 30px; color: var(--c); flex: none; }
+.done .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.done b { font-size: 19px; }
+.done .m { color: var(--soft); font-size: 16px; }
+.done .why { color: var(--bad); font-size: 16px; font-weight: 600; }
+.done.off b { text-decoration: line-through; color: var(--soft); }
+.side { flex: none; min-height: 52px; min-width: 76px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--line); font-weight: 700; background: #fff; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--ink); }
+
+.empty { background: var(--paper); border-radius: 18px; padding: 40px 20px; text-align: center; }
+.empty svg { width: 76px; height: 76px; margin: 0 auto 12px; color: var(--ok); }
+.empty h1 { font-size: 30px; }
+.empty p { color: var(--soft); margin-top: 4px; }
+
+/* 底部兩個分頁 */
+nav { position: fixed; inset: auto 0 0 0; background: var(--paper); border-top: 1px solid var(--line); z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
+nav div { max-width: 560px; margin: 0 auto; display: flex; }
+nav button { flex: 1; min-height: 74px; font-size: 20px; font-weight: 700; color: var(--soft); border-top: 5px solid transparent; }
+nav button[aria-pressed=true] { color: var(--ink); border-top-color: var(--bar); }
+
+/* 全螢幕步驟 */
+.sheet { position: fixed; inset: 0; z-index: 20; background: var(--paper); overflow-y: auto; }
+.sheet .in { max-width: 560px; min-height: 100%; margin: 0 auto; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.sheet h2 { font-size: 30px; line-height: 1.3; outline: none; }
+.sheet .lead { font-size: 19px; color: var(--soft); margin-top: 6px; }
+.back { align-self: flex-start; min-height: 52px; padding: 0 18px 0 12px; margin: 0 0 18px; border-radius: 12px; border: 2px solid var(--line); font-weight: 700; font-size: 19px; }
+.pick { display: grid; gap: 18px; margin-top: 26px; }
+.pick button { width: 100%; min-height: 96px; border-radius: 18px; padding: 16px 22px; text-align: left; border: 3px solid var(--line); background: #fff; }
+.pick button b { display: block; font-size: 27px; line-height: 1.3; }
+.pick button span { color: var(--soft); font-size: 18px; }
+.pick.how button { min-height: 136px; }
+.pick.how button.main { background: var(--c); border-color: var(--c); color: #fff; }
+.pick.how button.main span { color: #fff; }
+.slip { border: 3px solid var(--c, var(--line)); border-radius: 18px; padding: 18px; margin-top: 18px; }
+.slip .row1 { font-size: 24px; font-weight: 700; line-height: 1.4; }
+.slip .row1 em { font-style: normal; color: var(--c); }
+.slip .paid { font-size: 24px; font-weight: 700; }
+.shot { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+.shot img { width: 108px; height: 140px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+.note { margin-top: 16px; font-size: 18px; color: var(--soft); }
+.warn { margin-top: 16px; background: var(--bad-bg); color: var(--bad); border-radius: 14px; padding: 14px 16px; font-weight: 700; }
+.foot { margin-top: auto; padding-top: 26px; display: grid; gap: 16px; }
+.quiet { width: 100%; min-height: 64px; border-radius: 14px; border: 2px solid var(--line); font-size: 21px; font-weight: 700; background: #fff; }
+.go.danger { background: var(--bad); }
+.big-ok { text-align: center; margin: auto 0; padding: 20px 0; }
+.big-ok svg { width: 128px; height: 128px; margin: 0 auto 14px; color: var(--ok); }
+.big-ok h2 { font-size: 40px; }
+.big-ok p { font-size: 22px; margin-top: 6px; }
+.load { padding: 60px 16px; text-align: center; font-size: 21px; color: var(--soft); }
+.load .go { margin-top: 20px; }
+.dot { width: 44px; height: 44px; margin: 0 auto 16px; border-radius: 50%; border: 6px solid var(--line); border-top-color: var(--bar); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .dot { animation-duration: 3s; } }
+.home { display: inline-flex; align-items: center; min-height: 52px; color: var(--soft); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="test" id="testBar" hidden>測試模式：不是正式資料</div>
+<div class="who" id="who" hidden><div class="wrap">
+  <div><small>你現在是</small><strong id="whoName"></strong></div>
+  <button type="button" id="switchBtn">不是我</button>
+</div></div>
+
+<main class="wrap" id="main" aria-live="polite"></main>
+
+<nav id="nav" hidden><div>
+  <button type="button" data-tab="mine" aria-pressed="true">我的費用</button>
+  <button type="button" data-tab="all" aria-pressed="false">大家的紀錄</button>
+</div></nav>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="in" id="sheetIn"></div></div>
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+// 後端網址。後端程式更新好之前必須留空：舊版後端會把不認得的請求寫進值日生分頁。
+const API_URL = '';
+
+// 測試用：pay.html?api=副本的網址，只接受 Google Apps Script，而且畫面會一直顯示測試橫條
+const testApi = new URLSearchParams(location.search).get('api') || '';
+const isTestApi = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(testApi);
+const ENDPOINT = isTestApi ? testApi : API_URL;
+
+const ICON = {
+  water: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2C9 6.200 5 10.600 5 15a7 7 0 0 0 14 0c0-4.400-4-8.800-7-12.800z"/></svg>',
+  elec: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 1.500 4 13.800h6.300L9 22.500l10-13h-6.600z"/></svg>',
+  gas: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 1.500c.6 4.200-5.800 6.700-5.800 13A5.700 5.700 0 0 0 12.300 22.500a6 6 0 0 0 5.900-6.200c0-3-1.700-4.700-2.500-7.100-.9 1-1.300 1.900-1.500 3-1.500-2.700-.4-7-1.700-10.700z"/></svg>',
+  rent: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 1.500 11.500H5V21h5.500v-6h3v6H19v-9.500h3.500z"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 1.500a10.500 10.500 0 1 0 0 21 10.500 10.500 0 0 0 0-21zm5.900 7.600-7.200 7.700a1.300 1.300 0 0 1-1.900 0L6 13.900l1.900-1.800 1.800 1.900L16 7.300z"/></svg>'
+};
+const WEEK = '日一二三四五六';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const money = n => Number(n).toLocaleString('en-US');
+
+let state = null, tab = 'mine', loadedAt = 0;
+let me = readMe();
+let step = null;      // 目前開著的全螢幕步驟
+let draft = null;     // 正在回報的這一筆
+let sending = false, shownAt = 0;
+
+function readMe() { try { return localStorage.getItem('payMe') || ''; } catch (e) { return ''; } }
+function saveMe(name) { me = name; try { localStorage.setItem('payMe', name); } catch (e) {} }
+const myRoom = () => (state.tenants.find(t => t.name === me) || {}).room;
+const titleOf = x => x.month + x.label;
+const nameOfRoom = room => (state.tenants.find(t => t.room === room) || {}).name || room;
+
+async function api(action, data) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  try {
+    // 不設 Content-Type，瀏覽器才能讀到 Apps Script 的回覆，成功或失敗才是真的
+    const res = await fetch(ENDPOINT, { method: 'POST', body: JSON.stringify({ action, ...data }), signal: ctl.signal });
+    return await res.json();
+  } catch (e) {
+    return { ok: false, code: 'network', message: '網路不穩，沒有收到系統回應。你填的都還在，再按一次就好，不會重複記帳。' };
+  } finally { clearTimeout(timer); }
+}
+
+// ---------- 載入 ----------
+async function load(quiet) {
+  if (!ENDPOINT) { $('main').innerHTML = '<div class="load">這個頁面還沒接上系統，請先用原本的表單回報。</div>'; return; }
+  if (!quiet) $('main').innerHTML = '<div class="load"><div class="dot"></div>正在查你的費用</div>';
+  const r = await api('pay.state');
+  if (!r.ok || !Array.isArray(r.tenants)) {
+    if (quiet && state) return;
+    $('main').innerHTML = '<div class="load">連不上系統，請檢查網路。<button type="button" class="go" data-do="reload">再試一次</button></div>';
+    return;
+  }
+  state = r; loadedAt = Date.now();
+  $('testBar').hidden = !(isTestApi || r.testMode);
+  if (!myRoom()) { me = ''; if (step !== 'who') open('who'); }
+  render();
+}
+
+// ---------- 主畫面 ----------
+function render() {
+  if (!state) return;
+  $('who').hidden = $('nav').hidden = !me;
+  $('whoName').textContent = me;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  if (me) $('main').innerHTML = (tab === 'mine' ? mineHtml() : allHtml()) + '<p><a class="home" href="index.html">回宿舍系統首頁</a></p>';
+}
+
+function dueHtml(it) {
+  if (!it.due) return '<p class="due">附上付款證明就完成</p>';
+  const [y, m, d] = it.due.split('-').map(Number);
+  const due = new Date(y, m - 1, d), now = new Date();
+  const days = Math.round((due - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  const date = m + ' 月 ' + d + ' 日（' + WEEK[due.getDay()] + '）';
+  if (days < 0) return '<p class="due late">已經過期 ' + -days + ' 天，期限是 ' + date + '</p>';
+  if (days === 0) return '<p class="due late">今天是最後一天</p>';
+  if (days === 1) return '<p class="due late">明天截止，' + date + '</p>';
+  return '<p class="due">' + date + '前繳</p>';
+}
+
+function billHtml(it) {
+  const fwd = it.type === 'forward';
+  return '<article class="bill" data-kind="' + it.kind + '"><header>' + ICON[it.kind] + '<h3>' + esc(it.month) + ' ' + esc(it.label) + '</h3></header>' +
+    '<div class="body"><p class="money num"><small>NT$</small>' + money(it.amount) + '</p>' + dueHtml(it) +
+    '<button type="button" class="go" data-do="start" data-id="' + esc(it.id) + '">' + (fwd ? '我繳給' + esc(it.payee) + '了' : '我繳了') + '</button></div></article>';
+}
+
+function mineHtml() {
+  const room = myRoom();
+  const byDue = (a, b) => (a.due || '9') < (b.due || '9') ? -1 : 1;
+  const own = state.items.filter(i => i.room === room && i.type === 'self').sort(byDue);
+  const fwd = state.items.filter(i => i.room === room && i.type === 'forward');
+  const done = state.records.filter(r => r.name === me && r.status === 'active').slice(0, 5);
+  const back = state.records.filter(r => r.name === me && r.status === 'rejected' && own.concat(fwd).some(i => i.row === r.row && i.kind === r.kind && i.type === r.type));
+  let h = '';
+  if (own.length) {
+    h += '<div class="sum"><h1>還有 ' + own.length + ' 筆沒回報</h1><p>繳完錢再按「我繳了」，共 NT$ <span class="num">' + money(own.reduce((s, i) => s + i.amount, 0)) + '</span></p></div>';
+    h += back.map(r => '<div class="warn" style="margin:0 0 16px">' + esc(titleOf(r)) + '被退回：' + esc(r.reason) + '。請重新回報。</div>').join('');
+    h += own.map(billHtml).join('');
+  } else {
+    h += '<div class="empty">' + ICON.ok + '<h1>都繳完了</h1><p>目前沒有要回報的費用</p></div>';
+  }
+  if (fwd.length) h += '<h2 class="sec">你代收的錢</h2><p class="hint">把大家的錢繳出去後，在這裡附上付款證明。</p>' + fwd.map(billHtml).join('');
+  if (done.length) h += '<h2 class="sec">你回報過的</h2><p class="hint">點錯了可以撤銷，不會寄信給別人。</p>' + done.map(r => recHtml(r, true)).join('');
+  return h;
+}
+
+function recHtml(r, canUndo) {
+  const t = new Date(r.time);
+  const when = isNaN(t) ? '' : (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  const off = r.status !== 'active';
+  const link = /^https:\/\/drive\.google\.com\//.test(r.value) ? r.value : '';
+  return '<div class="done' + (off ? ' off' : '') + '" data-kind="' + esc(r.kind) + '">' + (ICON[r.kind] || '') + '<div class="t"><b>' + (canUndo ? '' : esc(r.name) + ' ') + esc(titleOf(r)) + (r.type === 'forward' ? '（代繳）' : '') + '</b>' +
+    '<div class="m num">NT$ ' + money(r.amount) + (when ? '，' + when : '') + '，' + (link ? '有截圖' : '免附截圖') + '</div>' +
+    (r.status === 'undone' ? '<div class="m">本人已撤銷</div>' : r.status === 'rejected' ? '<div class="why">被退回：' + esc(r.reason) + '</div>' : '') + '</div>' +
+    (canUndo ? '<button type="button" class="side" data-do="undo" data-id="' + esc(r.id) + '">撤銷</button>'
+      : link && !off ? '<a class="side" href="' + esc(link) + '" target="_blank" rel="noopener">看圖</a>' : '') + '</div>';
+}
+
+function allHtml() {
+  const wait = state.items.filter(i => i.type === 'self');
+  let h = '<div class="sum"><h1>大家的紀錄</h1><p>誰、什麼時候、報了哪一筆，所有人都看得到。</p></div>';
+  if (wait.length) h += '<h2 class="sec" style="margin-top:0">還沒回報</h2>' + wait.map(i => '<div class="done" data-kind="' + i.kind + '">' + ICON[i.kind] + '<div class="t"><b>' + esc(nameOfRoom(i.room)) + ' ' + esc(titleOf(i)) + '</b><div class="m num">NT$ ' + money(i.amount) + '</div></div></div>').join('');
+  h += '<h2 class="sec">已回報</h2>' + (state.records.length ? state.records.map(r => recHtml(r, false)).join('') : '<p class="hint">這裡還沒有紀錄。</p>');
+  if (state.legacy.length) h += '<h2 class="sec">以前登記的</h2><p class="hint">從原本的表單或試算表來的，沒有時間紀錄。</p>' +
+    state.legacy.map(i => recHtml({ ...i, name: nameOfRoom(i.room), time: '', status: 'active' }, false)).join('');
+  return h;
+}
+
+// ---------- 全螢幕步驟 ----------
+const BACK = '<button type="button" class="back" data-do="back">← 返回</button>';
+const STEPS = {
+  who: () => (me ? BACK : '') + '<h2 id="sheetTitle" tabindex="-1">你是誰？</h2><p class="lead">點自己的名字，這支手機會記住。</p><div class="pick">' +
+    state.tenants.map(t => '<button type="button" data-do="iam" data-name="' + esc(t.name) + '"><b>' + esc(t.name) + '</b><span>' + esc(t.room) + '房</span></button>').join('') + '</div>',
+
+  how: () => BACK + '<h2 id="sheetTitle" tabindex="-1">' + esc(titleOf(draft.item)) + '，你怎麼繳的？</h2><p class="lead num">NT$ ' + money(draft.item.amount) + '</p>' +
+    (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
+    '<div class="pick how" data-kind="' + draft.item.kind + '"><button type="button" class="main" data-do="photo"><b>匯款</b><span>下一步選轉帳截圖</span></button>' +
+    '<button type="button" data-do="other"><b>其他</b><span>例如現金，不用截圖</span></button></div>',
+
+  proof: () => BACK + '<h2 id="sheetTitle" tabindex="-1">附上繳給' + esc(draft.item.payee) + '的證明</h2><p class="lead num">' + esc(titleOf(draft.item)) + '，共 NT$ ' + money(draft.item.amount) + '</p>' +
+    (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
+    '<div class="pick how" data-kind="' + draft.item.kind + '"><button type="button" class="main" data-do="photo"><b>選照片或拍照</b><span>收據、轉帳截圖都可以</span></button></div>',
+
+  confirm: () => {
+    const it = draft.item, dup = draft.photo && state.usedPhotos[draft.photo.sha];
+    return (sending ? '' : BACK) + '<h2 id="sheetTitle" tabindex="-1">看一下，對不對？</h2><div class="slip" data-kind="' + it.kind + '"><p class="row1">' + esc(me) + ' 回報：<br><em>' + esc(titleOf(it)) + '</em></p>' +
+      '<p class="money num"><small>NT$</small>' + money(it.amount) + '</p><p class="paid">已繳' + (it.type === 'forward' ? '給' + esc(it.payee) : '') + '</p>' +
+      (draft.photo ? '<div class="shot"><img src="' + draft.photo.url + '" alt="你選的截圖"><button type="button" class="side" data-do="photo"' + (sending ? ' disabled' : '') + '>換一張</button></div>' : '<p class="note">不附憑證，直接記為已繳</p>') + '</div>' +
+      (dup ? '<div class="warn" role="alert">這張照片在「' + esc(dup) + '」用過了。一次匯兩筆錢沒關係，傳錯的話請按「換一張」。</div>' : '') +
+      (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
+      '<p class="note">這只是回報你繳了，不會向任何人收費。</p>' +
+      '<div class="foot" data-kind="' + it.kind + '"><button type="button" class="go" data-do="send"' + (sending ? ' disabled' : '') + '>' + (sending ? '送出中，請等一下' : dup ? '照片沒錯，送出' : '對，送出') + '</button></div>';
+  },
+
+  success: () => '<div class="big-ok">' + ICON.ok + '<h2 id="sheetTitle" tabindex="-1">回報成功</h2><p>' + esc(titleOf(draft.item)) + ' NT$ <span class="num">' + money(draft.item.amount) + '</span></p></div>' +
+    '<div class="foot"><button type="button" class="go" data-do="finish">好了</button><button type="button" class="quiet" data-do="undo" data-id="' + esc(draft.requestId) + '">點錯了，撤銷這筆</button></div>',
+
+  undo: () => (sending ? '' : BACK) + '<h2 id="sheetTitle" tabindex="-1">要撤銷「' + esc(draft.title) + '」嗎？</h2><p class="lead">撤銷後會變回「還沒回報」，要重新報一次。不會寄信給別人。</p>' +
+    (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
+    '<div class="foot"><button type="button" class="go danger" data-do="undoNow"' + (sending ? ' disabled' : '') + '>' + (sending ? '撤銷中，請等一下' : '撤銷這筆') + '</button></div>'
+};
+
+function show(name) {
+  const changed = step !== name;
+  step = name;
+  $('sheetIn').innerHTML = STEPS[name]();
+  $('sheet').hidden = false;
+  document.body.style.overflow = 'hidden';
+  if (changed) { shownAt = Date.now(); $('sheet').scrollTop = 0; $('sheetTitle').focus(); }
+  const warn = $('sheetIn').querySelector('[role=alert]');
+  if (warn && !changed) warn.scrollIntoView({ block: 'nearest' });
+}
+// 開啟步驟時多放一筆瀏覽紀錄，手機的返回鍵就會回上一步，不會離開頁面
+function open(name) { if (!step) history.pushState({ pay: 1 }, ''); show(name); }
+function close() { step = null; draft = null; $('sheet').hidden = true; document.body.style.overflow = ''; render(); }
+function goBack() {
+  if (sending) return false;
+  if (step === 'who' && !me) return false;
+  if (step === 'confirm') { draft.photo = null; draft.error = ''; show(draft.item.type === 'forward' ? 'proof' : 'how'); return false; }
+  close();
+  return true;
+}
+window.addEventListener('popstate', () => {
+  if (step && !goBack()) history.pushState({ pay: 1 }, '');
+});
+function leave() { close(); if (history.state && history.state.pay) history.back(); }
+
+// ---------- 照片 ----------
+async function readPhoto(file) {
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  const sha = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', .85);
+    return { url, data: url.slice(url.indexOf(',') + 1), sha };
+  } finally { URL.revokeObjectURL(src); }
+}
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0];
+  $('file').value = '';
+  if (!f || !draft || sending) return;
+  const d = draft;
+  try {
+    const photo = await readPhoto(f);
+    if (draft !== d) return;
+    Object.assign(d, { photo, method: 'transfer', error: '' });
+    show('confirm');
+  } catch (e) {
+    if (draft !== d) return;
+    d.error = '這個檔案打不開。請改選截圖或相簿裡的照片。';
+    show(step);
+  }
+});
+
+// ---------- 按鈕 ----------
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+const ACTIONS = {
+  reload: () => load(),
+  back: () => { if (goBack() && history.state && history.state.pay) history.back(); },
+  iam: b => { saveMe(b.dataset.name); tab = 'mine'; leave(); scrollTo(0, 0); },
+  start: b => {
+    const item = state.items.find(i => i.id === b.dataset.id);
+    if (!item) return;
+    draft = { item, requestId: newId(), method: '', photo: null, error: '' };
+    open(item.type === 'forward' ? 'proof' : 'how');
+  },
+  photo: () => $('file').click(),
+  other: () => { Object.assign(draft, { method: 'other', photo: null, error: '' }); show('confirm'); },
+  finish: () => { leave(); scrollTo(0, 0); },
+  async send() {
+    if (sending) return;
+    const d = draft, it = d.item;
+    if (d.method === 'transfer' && !d.photo) return;
+    sending = true; d.error = ''; show('confirm');
+    const r = await api('pay.report', {
+      requestId: d.requestId, itemId: it.id, month: it.month, amount: it.amount, name: me, method: d.method,
+      photo: d.photo && { data: d.photo.data, sha: d.photo.sha }, confirmDuplicate: !!(d.photo && state.usedPhotos[d.photo.sha])
+    });
+    sending = false;
+    if (r.ok) { state.items = state.items.filter(i => i.id !== it.id); show('success'); load(true); return; }
+    if (r.code === 'duplicate_photo') { await load(true); show('confirm'); return; }
+    d.error = r.message;
+    show('confirm');
+    if (r.code === 'stale' || r.code === 'already' || r.code === 'no_bill') {
+      await load(true);
+      const now = state.items.find(i => i.id === it.id);
+      if (now) { d.item = now; show('confirm'); } // 金額變了就換成新金額，讓人重看一次
+      else { $('sheetIn').querySelector('.foot').innerHTML = '<button type="button" class="go" data-do="finish">知道了</button>'; }
+    }
+  },
+  undo: b => {
+    const rec = state.records.find(r => r.id === b.dataset.id);
+    const title = rec ? titleOf(rec) : draft && draft.item ? titleOf(draft.item) : '';
+    draft = { recordId: b.dataset.id, title, error: '' };
+    open('undo');
+  },
+  async undoNow() {
+    if (sending) return;
+    const d = draft;
+    sending = true; d.error = ''; show('undo');
+    const r = await api('pay.undo', { recordId: d.recordId, name: me });
+    if (r.ok) await load(true);
+    sending = false;
+    if (r.ok) { leave(); return; }
+    d.error = r.message; show('undo');
+  }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-do]');
+  if (!b || b.disabled) return;
+  // 剛換畫面的半秒內不收點擊，連點兩下才不會按到下一頁的按鈕
+  if (b.closest('#sheet') && Date.now() - shownAt < 500) return;
+  ACTIONS[b.dataset.do](b);
+});
+$('switchBtn').addEventListener('click', () => open('who'));
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(); scrollTo(0, 0); }));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ENDPOINT && !step && Date.now() - loadedAt > 60000) load(true);
+});
+load();
+</script>
+</body>
+</html>
