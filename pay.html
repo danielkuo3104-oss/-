@@ -165,6 +165,8 @@ function readMe() { try { return localStorage.getItem('payMe') || ''; } catch (e
 function saveMe(name) { me = name; try { localStorage.setItem('payMe', name); } catch (e) {} }
 const myRoom = () => (state.tenants.find(t => t.name === me) || {}).room;
 const titleOf = x => x.month + x.label;
+// 要不要附截圖由後端決定（只有交給代收人的房租要）；後面的判斷是給還沒更新的舊後端用
+const needsPhoto = it => typeof it.needPhoto === 'boolean' ? it.needPhoto : it.kind === 'rent' || it.type === 'forward';
 const nameOfRoom = room => (state.tenants.find(t => t.room === room) || {}).name || room;
 
 async function api(action, data) {
@@ -205,7 +207,7 @@ function render() {
 }
 
 function dueHtml(it) {
-  if (!it.due) return '<p class="due">附上付款證明就完成</p>';
+  if (!it.due) return '<p class="due">' + (needsPhoto(it) ? '附上付款截圖就完成' : '不用附截圖') + '</p>';
   const [y, m, d] = it.due.split('-').map(Number);
   const due = new Date(y, m - 1, d), now = new Date();
   const days = Math.round((due - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
@@ -220,7 +222,7 @@ function billHtml(it) {
   const fwd = it.type === 'forward';
   return '<article class="bill" data-kind="' + it.kind + '"><header>' + ICON[it.kind] + '<h3>' + esc(it.month) + ' ' + esc(it.label) + '</h3></header>' +
     '<div class="body"><p class="money num"><small>NT$</small>' + money(it.amount) + '</p>' + dueHtml(it) +
-    '<button type="button" class="go" data-do="start" data-id="' + esc(it.id) + '">' + (fwd ? '我繳給' + esc(it.payee) + '了' : '我繳了') + '</button></div></article>';
+    '<button type="button" class="go" data-do="start" data-id="' + esc(it.id) + '">' + (fwd ? '我繳給' + esc(it.payee) + '了' : needsPhoto(it) ? '我繳了，選截圖' : '我繳了') + '</button></div></article>';
 }
 
 function mineHtml() {
@@ -232,13 +234,13 @@ function mineHtml() {
   const back = state.records.filter(r => r.name === me && r.status === 'rejected' && own.concat(fwd).some(i => i.row === r.row && i.kind === r.kind && i.type === r.type));
   let h = '';
   if (own.length) {
-    h += '<div class="sum"><h1>還有 ' + own.length + ' 筆沒回報</h1><p>繳完錢再按「我繳了」，共 NT$ <span class="num">' + money(own.reduce((s, i) => s + i.amount, 0)) + '</span></p></div>';
+    h += '<div class="sum"><h1>還有 ' + own.length + ' 筆沒回報</h1><p>繳完錢再按按鈕回報，共 NT$ <span class="num">' + money(own.reduce((s, i) => s + i.amount, 0)) + '</span></p></div>';
     h += back.map(r => '<div class="warn" style="margin:0 0 16px">' + esc(titleOf(r)) + '被退回：' + esc(r.reason) + '。請重新回報。</div>').join('');
     h += own.map(billHtml).join('');
   } else {
     h += '<div class="empty">' + ICON.ok + '<h1>都繳完了</h1><p>目前沒有要回報的費用</p></div>';
   }
-  if (fwd.length) h += '<h2 class="sec">你代收的錢</h2><p class="hint">把大家的錢繳出去後，在這裡附上付款證明。</p>' + fwd.map(billHtml).join('');
+  if (fwd.length) h += '<h2 class="sec">你代收的錢</h2><p class="hint">把大家的錢繳出去後，在這裡回報。</p>' + fwd.map(billHtml).join('');
   if (done.length) h += '<h2 class="sec">你回報過的</h2><p class="hint">點錯了可以撤銷，不會寄信給別人。</p>' + done.map(r => recHtml(r, true)).join('');
   return h;
 }
@@ -271,12 +273,7 @@ const STEPS = {
   who: () => (me ? BACK : '') + '<h2 id="sheetTitle" tabindex="-1">你是誰？</h2><p class="lead">點自己的名字，這支手機會記住。</p><div class="pick">' +
     state.tenants.map(t => '<button type="button" data-do="iam" data-name="' + esc(t.name) + '"><b>' + esc(t.name) + '</b><span>' + esc(t.room) + '房</span></button>').join('') + '</div>',
 
-  how: () => BACK + '<h2 id="sheetTitle" tabindex="-1">' + esc(titleOf(draft.item)) + '，你怎麼繳的？</h2><p class="lead num">NT$ ' + money(draft.item.amount) + '</p>' +
-    (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
-    '<div class="pick how" data-kind="' + draft.item.kind + '"><button type="button" class="main" data-do="photo"><b>匯款</b><span>下一步選轉帳截圖</span></button>' +
-    '<button type="button" data-do="other"><b>其他</b><span>例如現金，不用截圖</span></button></div>',
-
-  proof: () => BACK + '<h2 id="sheetTitle" tabindex="-1">附上繳給' + esc(draft.item.payee) + '的證明</h2><p class="lead num">' + esc(titleOf(draft.item)) + '，共 NT$ ' + money(draft.item.amount) + '</p>' +
+  proof: () => BACK + '<h2 id="sheetTitle" tabindex="-1">附上' + esc(titleOf(draft.item)) + '的截圖</h2><p class="lead num">NT$ ' + money(draft.item.amount) + '</p>' +
     (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
     '<div class="pick how" data-kind="' + draft.item.kind + '"><button type="button" class="main" data-do="photo"><b>選照片或拍照</b><span>收據、轉帳截圖都可以</span></button></div>',
 
@@ -284,11 +281,11 @@ const STEPS = {
     const it = draft.item, dup = draft.photo && state.usedPhotos[draft.photo.sha];
     return (sending ? '' : BACK) + '<h2 id="sheetTitle" tabindex="-1">看一下，對不對？</h2><div class="slip" data-kind="' + it.kind + '"><p class="row1">' + esc(me) + ' 回報：<br><em>' + esc(titleOf(it)) + '</em></p>' +
       '<p class="money num"><small>NT$</small>' + money(it.amount) + '</p><p class="paid">已繳' + (it.type === 'forward' ? '給' + esc(it.payee) : '') + '</p>' +
-      (draft.photo ? '<div class="shot"><img src="' + draft.photo.url + '" alt="你選的截圖"><button type="button" class="side" data-do="photo"' + (sending ? ' disabled' : '') + '>換一張</button></div>' : '<p class="note">不附憑證，直接記為已繳</p>') + '</div>' +
+      (draft.photo ? '<div class="shot"><img src="' + draft.photo.url + '" alt="你選的截圖"><button type="button" class="side" data-do="photo"' + (sending ? ' disabled' : '') + '>換一張</button></div>' : '<p class="note">不用附截圖，直接記為已繳</p>') + '</div>' +
       (dup ? '<div class="warn" role="alert">這張照片在「' + esc(dup) + '」用過了。一次匯兩筆錢沒關係，傳錯的話請按「換一張」。</div>' : '') +
       (draft.error ? '<div class="warn" role="alert">' + esc(draft.error) + '</div>' : '') +
       '<p class="note">這只是回報你繳了，不會向任何人收費。</p>' +
-      '<div class="foot" data-kind="' + it.kind + '"><button type="button" class="go" data-do="send"' + (sending ? ' disabled' : '') + '>' + (sending ? '送出中，請等一下' : dup ? '照片沒錯，送出' : '對，送出') + '</button></div>';
+      '<div class="foot" data-kind="' + it.kind + '"><button type="button" class="go" data-do="send"' + (sending ? ' disabled' : '') + '>' + (sending ? '送出中，請等一下' : dup ? '照片沒錯，送出' : '確認已繳費') + '</button></div>';
   },
 
   success: () => '<div class="big-ok">' + ICON.ok + '<h2 id="sheetTitle" tabindex="-1">回報成功</h2><p>' + esc(titleOf(draft.item)) + ' NT$ <span class="num">' + money(draft.item.amount) + '</span></p></div>' +
@@ -315,7 +312,7 @@ function close() { step = null; draft = null; $('sheet').hidden = true; document
 function goBack() {
   if (sending) return false;
   if (step === 'who' && !me) return false;
-  if (step === 'confirm') { draft.photo = null; draft.error = ''; show(draft.item.type === 'forward' ? 'proof' : 'how'); return false; }
+  if (step === 'confirm' && draft.photo) { draft.photo = null; draft.error = ''; show('proof'); return false; }
   close();
   return true;
 }
@@ -351,7 +348,7 @@ $('file').addEventListener('change', async () => {
   try {
     const photo = await readPhoto(f);
     if (draft !== d) return;
-    Object.assign(d, { photo, method: 'transfer', error: '' });
+    Object.assign(d, { photo, error: '' });
     show('confirm');
   } catch (e) {
     if (draft !== d) return;
@@ -370,11 +367,12 @@ const ACTIONS = {
   start: b => {
     const item = state.items.find(i => i.id === b.dataset.id);
     if (!item) return;
-    draft = { item, requestId: newId(), method: '', photo: null, error: '' };
-    open(item.type === 'forward' ? 'proof' : 'how');
+    const photo = needsPhoto(item);
+    draft = { item, requestId: newId(), method: photo ? 'transfer' : 'other', photo: null, error: '' };
+    open(photo ? 'proof' : 'confirm');
+    if (photo) $('file').click(); // 直接打開相簿，少按一次；取消的話，畫面上還有按鈕可以再選
   },
   photo: () => $('file').click(),
-  other: () => { Object.assign(draft, { method: 'other', photo: null, error: '' }); show('confirm'); },
   finish: () => { leave(); scrollTo(0, 0); },
   async send() {
     if (sending) return;
