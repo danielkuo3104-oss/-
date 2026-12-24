@@ -467,7 +467,7 @@ function renderReceiptBtn(val, btnText, titleText, styleStr = "") {
 // 🎯 手動登記已繳提示（專業版系統彈窗）
 function showPaidNotice(titleText, customRemark = "") {
     let detailMsg = customRemark ? `\n（備註：${customRemark}）` : "";
-    alert(`【系統提示 - ${titleText}】\n\n該筆費用已由管理員手動登記為「已繳納」，暫無檢附影像憑證。${detailMsg}`);
+    alert(`【系統提示 - ${titleText}】\n\n該筆費用已登記為「已繳」，沒有附截圖。${detailMsg}`);
 }
 
 // 🎯 圖片檢視彈窗（防禦性網址載入）

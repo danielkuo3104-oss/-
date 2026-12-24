@@ -65,7 +65,7 @@ function render() {
   $('list').innerHTML = records.length ? records.map(r => {
     const t = new Date(r.time), link = /^https:\/\/drive\.google\.com\//.test(r.value) ? r.value : '';
     return '<div class="card"><b>' + esc(r.name) + ' ' + esc(r.month + r.label) + (r.type === 'forward' ? '（代繳）' : '') + '</b>' +
-      '<div class="m">NT$ ' + Number(r.amount).toLocaleString('en-US') + '，' + esc(isNaN(t) ? '' : t.toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })) + '，' + (link ? '匯款' : '其他，免附截圖') + '</div>' +
+      '<div class="m">NT$ ' + Number(r.amount).toLocaleString('en-US') + '，' + esc(isNaN(t) ? '' : t.toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })) + '，' + (link ? '有截圖' : '免附截圖') + '</div>' +
       (openId === r.id
         ? '<div class="why"><p>為什麼退回？點了就會退回並寄信給' + esc(r.name) + '。</p>' + REASONS.map(w => '<button type="button" data-why="' + w + '"' + (busy ? ' disabled' : '') + '>' + w + '</button>').join('') +
           '<input id="own" maxlength="200" placeholder="其他原因，自己寫" aria-label="其他原因"><button type="button" data-why=""' + (busy ? ' disabled' : '') + '>用上面寫的原因退回</button><button type="button" data-open="" style="border-color:#D5DAE0;color:#232930">先不退回</button></div>'
